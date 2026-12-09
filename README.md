@@ -359,6 +359,18 @@ python3 jobChecker.py -d *plots_folder* --year *era*
 ```
 where *plots_folder* is the folder where all the output histograms are stored and *era* can be something like `2022`, `2022EE`, etc.
 
+### Trigger scale factors
+Histograms of the trigger efficiency (orthogonal EGamma triggers) for Data (`DataEGamma`) and MC (`QCD`, `TT`, `WJets_2jets`, `ZJetsToNuNu_2jets`), one submission per dataset and era, output in `outputfolder/triggerSF_results/<era>` of the config file (or `--outfolder`):
+```bash
+cd TprimeAnalysis/NanoAODTools/python/postprocessing/TriggerSF/
+python3 postSelector_submitter.py -d TT_2022EE                      # one job per component (plots/<sample>.root and <sample>_2D.root)
+python3 postSelector_submitter.py -d TT_2022EE --partsize 100       # split: jobs of 100 files -> parts/<sample>_part<N>[_2D].root
+python3 postSelector_submitter.py -d TT_2022EE --partsize 100 -m c  # check: ok / failed / idle / running / held (same options as the submission)
+python3 postSelector_submitter.py -d TT_2022EE --partsize 100 -m r  # resubmit the failed jobs
+python3 postSelector_submitter.py -d TT_2022EE --partsize 100 -m h  # merge the parts into plots/<sample>.root and plots/<sample>_2D.root
+```
+The jobs read the files via xrootd and are I/O bound (~10% CPU), so their duration scales with the number of files: split the large samples (e.g. TT and WJets 2022EE, 1400-2100 files). In split mode every part is normalized to all the files of the sample, so the parts must be merged with `-m h`, and a part with an unreadable file stops with an error (resubmit it with `-m r`). Then (standalone environment, from `postprocessing/`): `python3 TriggerEfficiencyEval_v2.py --era <era>` (efficiencies, SFs and plots), and the SF values go into `TriggerSF/CreateCorrLibFile.py`, which writes `TriggerSF/TriggerSF.json` (read by step 2).
+
 ### Top tagging scale factors
 The Trota top tagging SFs are measured with a tag-and-probe fit in a semileptonic tt̄ region (1 muon), separately for each top category (Resolved, Mixed, Merged), working point (Loose 10%, Tight 5%, XTight 1% mistag, from `postselection/TopTagging_WorkingPoints.json`) and pT bin. The fit variable is `TrotaScaleFactor/fit_variable` of the config file (`MT_W`). Only Loose, Tight and XTight are fitted: the SFs of the tops passing a WP but not the tighter one (LooseButNotTight, TightButNotXTight) are computed in step 2 from the fitted SFs and the MC efficiencies of the same fits.
 
